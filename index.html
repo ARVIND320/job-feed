@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fresher Job Feed</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: #f4f5f7; color: #1b1f27; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 1.4rem; margin: 8px 0 4px; }
+  .controls { position: sticky; top: 0; background: #f4f5f7; padding: 8px 0; display: grid; gap: 8px; }
+  input, select { width: 100%; min-height: 44px; padding: 8px 12px; font-size: 16px;
+    border: 1px solid #c7ccd6; border-radius: 8px; background: #fff; color: inherit; }
+  #status { margin: 4px 0 12px; color: #545b69; font-size: .9rem; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  li a { display: block; padding: 14px; background: #fff; border: 1px solid #e0e3e9;
+    border-radius: 10px; text-decoration: none; color: inherit; overflow-wrap: anywhere; }
+  li h2 { font-size: 1rem; margin: 0 0 4px; }
+  li p { margin: 2px 0; color: #545b69; font-size: .9rem; }
+  @media (min-width: 560px) { .controls { grid-template-columns: 2fr 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fresher Job Feed</h1>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search role or company" aria-label="Search role or company">
+    <select id="city" aria-label="Filter by city"><option value="">All cities</option></select>
+  </div>
+  <p id="status" aria-live="polite">Loading jobs…</p>
+  <ul id="list"></ul>
+</main>
+<script>
+const q = document.getElementById("q");
+const city = document.getElementById("city");
+const list = document.getElementById("list");
+const statusLine = document.getElementById("status");
+let jobs = [];
+
+function el(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text; // textContent keeps job data from being run as HTML
+  return node;
+}
+
+function formatDate(iso) {
+  return new Date(iso + "T00:00:00").toLocaleDateString("en-IN",
+    { day: "numeric", month: "short", year: "numeric" });
+}
+
+function render() {
+  const term = q.value.trim().toLowerCase();
+  const shown = jobs.filter(j =>
+    (!city.value || j.city === city.value) &&
+    (j.title + " " + j.company).toLowerCase().includes(term));
+
+  list.replaceChildren(...shown.map(j => {
+    const link = el("a", "");
+    link.href = j.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.append(
+      el("h2", j.title),
+      el("p", j.company + " · " + j.city),
+      el("p", j.experience + " · Posted " + formatDate(j.posted_on)));
+    const item = el("li", "");
+    item.append(link);
+    return item;
+  }));
+
+  statusLine.textContent = shown.length
+    ? shown.length + (shown.length === 1 ? " job" : " jobs")
+    : "No jobs match. Try another city or search.";
+}
+
+fetch("data/feed.json")
+  .then(response => {
+    if (!response.ok) throw new Error(response.status);
+    return response.json();
+  })
+  .then(data => {
+    jobs = data;
+    [...new Set(jobs.map(j => j.city))].sort()
+      .forEach(name => city.add(new Option(name, name)));
+    q.addEventListener("input", render);
+    city.addEventListener("change", render);
+    render();
+  })
+  .catch(() => { statusLine.textContent = "Could not load jobs. Please refresh."; });
+</script>
+</body>
+</html>
